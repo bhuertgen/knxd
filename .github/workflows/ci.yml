@@ -125,7 +125,8 @@ jobs:
           git merge --no-edit origin/main
         else
           # We are on a non-debian branch (push to main or PR into main).
-          git switch -C ci origin/debian
+          git fetch https://github.com/knxd/knxd.git debian
+          git switch -C ci FETCH_HEAD
           git merge --no-edit "$GITHUB_SHA"
         fi
 
