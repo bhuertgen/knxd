@@ -25,6 +25,9 @@ from eibd_wire import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
     from anyio.abc import SocketStream
 
     from .conftest import EibdServer
@@ -82,3 +85,29 @@ async def test_a_client_telegram_is_shown_as_a_valid_frame(eibd_server: EibdServ
         source = struct.unpack(">H", frame[1:3] if frame[0] & 0x80 else frame[2:4])[0]
         assert source in CLIENT_ADDRESSES
         assert frame == tp1_frame(source, lsdu)
+
+
+async def test_knxtool_shows_the_longest_telegram_in_full(
+    eibd_server: EibdServer, tool: Callable[[str], str], tmp_path: Path
+) -> None:
+    # knxtool used to cut the line after 255 characters and to write its end one byte past the buffer.
+    port, procs = eibd_server
+    lsdu = b"\x00\x80" + bytes(range(1, 254))
+    await procs.spawn("monitor", [tool("knxtool"), "vbusmonitor1time", f"ip:127.0.0.1:{port}"])
+    output = tmp_path / "monitor.out"
+    async with await anyio.connect_tcp("127.0.0.1", port) as client:
+        await client.send(open_socket(EIB_OPEN_T_GROUP, GROUP, write_only=True))
+        assert (await read_message(client))[0] == EIB_OPEN_T_GROUP
+        with anyio.fail_after(WAIT):
+            # Nothing tells when knxtool is ready, so repeat the telegram until it shows up.
+            while b"L_Busmon" not in output.read_bytes():
+                if procs.process("monitor").returncode is not None:
+                    assert "Open Busmonitor failed" in procs.stderr_tail("monitor")
+                    pytest.skip("knxd was built without the busmonitor")
+                await client.send(message(EIB_APDU_PACKET, lsdu))
+                await anyio.sleep(0.1)
+    line = next(line for line in output.read_text().splitlines() if "L_Busmon" in line)
+    raw, decoded = line.split("L_Busmon: ")[1].split(" :", 1)
+    frame = bytes.fromhex(raw)
+    assert frame == tp1_frame(struct.unpack(">H", frame[2:4])[0], lsdu)
+    assert decoded.split("A_GroupValue_Write ")[1].split() == [f"{octet:02X}" for octet in lsdu[2:]]

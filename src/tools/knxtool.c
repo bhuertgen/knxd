@@ -50,6 +50,8 @@ int
 main (int ac, char *ag[])
 {
   uint8_t buf[255];
+  /* a line from the text busmonitor; the longest telegram needs about 1700 characters */
+  uint8_t text[4096];
   int len;
   EIBConnection *con;
   eibaddr_t dest;
@@ -421,11 +423,11 @@ vbusmonitor1time\n");
         die ("Open Busmonitor failed");
       while (1)
         {
-          len = EIBGetBusmonitorPacket (con, sizeof (buf), buf);
+          len = EIBGetBusmonitorPacket (con, sizeof (text) - 1, text);
           if (len == -1)
             die ("Read failed");
-          buf[len] = 0;
-          printf ("%s\n", buf);
+          text[len] = 0;
+          printf ("%s\n", text);
           fflush (stdout);
         }
     }
@@ -1447,11 +1449,11 @@ lp0:
 
       while (1)
         {
-          len = EIBGetBusmonitorPacket (con, sizeof (buf), buf);
+          len = EIBGetBusmonitorPacket (con, sizeof (text) - 1, text);
           if (len == -1)
             die ("Read failed");
-          buf[len] = 0;
-          printf ("%s\n", buf);
+          text[len] = 0;
+          printf ("%s\n", text);
         }
     }
   else if (strcmp (prog, "vbusmonitor1poll") == 0)
@@ -1481,10 +1483,11 @@ lp1:
             goto lp1;
           printf ("Completed\n");
 
-          len = EIBGetBusmonitorPacket (con, sizeof (buf), buf);
+          len = EIBGetBusmonitorPacket (con, sizeof (text) - 1, text);
           if (len == -1)
             die ("Read failed");
-          printf ("%s\n", buf);
+          text[len] = 0;
+          printf ("%s\n", text);
         }
 
     }
@@ -1514,15 +1517,15 @@ lp1:
 
       while (1)
         {
-          len = EIBGetBusmonitorPacket (con, sizeof (buf), buf);
+          len = EIBGetBusmonitorPacket (con, sizeof (text) - 1, text);
           if (len == -1)
             die ("Read failed");
-          buf[len] = 0;
+          text[len] = 0;
           gettimeofday (&tv, NULL);
           ptm = localtime (&tv.tv_sec);
           strftime (time_string, sizeof (time_string), "%H:%M:%S", ptm);
           milliseconds = tv.tv_usec / 1000;
-          printf ("%s.%03ld %s\n", time_string, milliseconds, buf);
+          printf ("%s.%03ld %s\n", time_string, milliseconds, text);
           fflush (stdout);
         }
 

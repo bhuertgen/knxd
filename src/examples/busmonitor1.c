@@ -21,7 +21,7 @@
 int
 main (int ac, char *ag[])
 {
-  uint8_t buf[255];
+  uint8_t buf[4096];
   int len;
   EIBConnection *con;
   if (ac != 2)
@@ -35,7 +35,7 @@ main (int ac, char *ag[])
 
   while (1)
     {
-      len = EIBGetBusmonitorPacket (con, sizeof (buf), buf);
+      len = EIBGetBusmonitorPacket (con, sizeof (buf) - 1, buf);
       if (len == -1)
         die ("Read failed");
       buf[len] = 0;

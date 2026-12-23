@@ -88,7 +88,7 @@ from the denial-of-service reports and requires the daemon to survive them.
 T_Connect, sequence numbers, ACK, NAK, repetition and disconnect. A tunnel client
 from `integration/tunnelling/` watches the bus and plays the device.
 `test_busmonitor.py` checks the frames a virtual busmonitor shows for telegrams
-from knxd's own clients.
+from eibd clients, and that `knxtool` prints the longest one in full.
 
 ### Code coverage
 
