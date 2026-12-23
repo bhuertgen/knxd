@@ -83,6 +83,8 @@ protocol of the C client library, default port 6720) with a `dummy:` backend.
 `eibd_wire.py` builds that protocol's messages; it shares no code with knxd.
 `test_empty_apdu.py` sends the empty, truncated and oversized client messages
 from the denial-of-service reports and requires the daemon to survive them.
+`test_busmonitor.py` checks the frames a virtual busmonitor shows for telegrams
+from knxd's own clients.
 
 ### Code coverage
 
