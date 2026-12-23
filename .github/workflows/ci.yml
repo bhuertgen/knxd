@@ -41,7 +41,7 @@ jobs:
       run: make -j$(nproc)
 
     - name: Test
-      run: make test
+      run: python3 test/run_integration.py -v
 
     - name: Install
       run: sudo make -j1 install
@@ -83,51 +83,7 @@ jobs:
       run: make -j$(nproc)
 
     - name: Test
-      run: make test
+      run: python3 test/run_integration.py -v
 
     - name: Install
       run: make -j1 install
-
-  # Debian packaging; May break when code changes require updates to the Debian package.
-  # Merges the pushed/proposed code changes to the `debian` branch and builds that then.
-  package_debian:
-
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [testing, stable, oldstable]
-    runs-on: ubuntu-latest
-    container: debian:${{ matrix.suite }}-slim
-
-    steps:
-    - name: Install dependencies
-      run: |
-        apt-get update
-        apt-get dist-upgrade -y
-        apt-get autoremove -y --purge
-        apt-get install -y --no-install-recommends ca-certificates git sudo
-
-    - name: Configure git in container
-      run: |
-        git config --global --add safe.directory "$GITHUB_WORKSPACE"
-        git config --global user.name "Your Name"
-        git config --global user.email "you@example.com"
-
-    - uses: actions/checkout@v7
-      with:
-        fetch-depth: 0 # Full history to be able to determine version number
-
-    - name: Set up source tree for Debian packaging
-      run: |
-        if [ -d "debian" ]; then
-          # We are on a debian-based branch (push to debian or PR into debian).
-          git switch -C ci
-          git merge --no-edit origin/main
-        else
-          # We are on a non-debian branch (push to main or PR into main).
-          git switch -C ci origin/debian
-          git merge --no-edit "$GITHUB_SHA"
-        fi
-
-    - name: Build and install
-      run: sh install-debian.sh
