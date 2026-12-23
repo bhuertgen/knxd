@@ -237,8 +237,6 @@ T_Connection::start ()
 {
   Layer4common<CArray>::start ();
   SendConnect ();
-  /* send data the client may have queued before the link came up */
-  SendCheck ();
 }
 
 void

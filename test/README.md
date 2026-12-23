@@ -84,8 +84,9 @@ protocol of the C client library, default port 6720) with a `dummy:` backend.
 `eibd_wire.py` builds that protocol's messages; it shares no code with knxd.
 `test_empty_apdu.py` sends the empty, truncated and oversized client messages
 from the denial-of-service reports and requires the daemon to survive them.
-`test_t_connection.py` reads a device descriptor over a transport connection; a
-tunnel client from `integration/tunnelling/` watches the bus and plays the device.
+`test_t_connection.py` covers transport connections (`EIB_OPEN_T_CONNECTION`):
+T_Connect, sequence numbers, ACK, NAK, repetition and disconnect. A tunnel client
+from `integration/tunnelling/` watches the bus and plays the device.
 
 ### Code coverage
 
