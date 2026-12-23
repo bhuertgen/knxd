@@ -370,9 +370,10 @@ vbusmonitor1time\n");
         {
           time_t clock;
           struct tm *loctim;
-          len = EIBGetBusmonitorPacket (con, sizeof (buf), buf);
+          len = EIBGetBusmonitorPacket (con, sizeof (text) - 1, text);
           if (len == -1)
             die ("Read failed");
+          text[len] = 0;
           clock = time (NULL);
           loctim = localtime (&clock);
 
@@ -404,7 +405,7 @@ vbusmonitor1time\n");
                    loctim->tm_year + 1900,
                    loctim->tm_mon + 1,
                    loctim->tm_mday,
-                   loctim->tm_hour, loctim->tm_min, loctim->tm_sec, buf);
+                   loctim->tm_hour, loctim->tm_min, loctim->tm_sec, text);
           fflush (log_fd);
         }
       if (log_fd != stderr)
