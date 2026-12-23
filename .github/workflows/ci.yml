@@ -87,3 +87,52 @@ jobs:
 
     - name: Install
       run: make -j1 install
+
+  # Debian packaging; May break when code changes require updates to the Debian package.
+  # Merges the pushed/proposed code changes to the `debian` branch and builds that then.
+  package_debian:
+
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [testing, stable, oldstable]
+    runs-on: ubuntu-latest
+    container: debian:${{ matrix.suite }}-slim
+
+    steps:
+    - name: Install dependencies
+      run: |
+        apt-get update
+        apt-get dist-upgrade -y
+        apt-get autoremove -y --purge
+        apt-get install -y --no-install-recommends ca-certificates git sudo python3 python3-venv
+
+    - name: Configure git in container
+      run: |
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        git config --global user.name "Your Name"
+        git config --global user.email "you@example.com"
+
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0 # Full history to be able to determine version number
+
+    - name: Set up source tree for Debian packaging
+      run: |
+        # The fork's debian branch is outdated, use the one from upstream.
+        git fetch https://github.com/knxd/knxd.git debian
+        git switch -C ci FETCH_HEAD
+        git merge --no-edit "$GITHUB_SHA"
+
+    - name: Build and install
+      run: sh install-debian.sh
+
+    # Test the installed package: with an empty build tree the tests find knxd on PATH.
+    - name: Integration tests against the installed package
+      run: |
+        . /etc/os-release; echo "TESTED $PRETTY_NAME $(dpkg-query -W -f='${Package}=${Version} ' knxd knxd-tools)"
+        python3 -m venv /tmp/venv
+        /tmp/venv/bin/pip install -q 'test/[xdist]'
+        mkdir -p /tmp/empty/src/server
+        cd /tmp; command -v knxd knxtool
+        KNXD_BUILD_ROOT=/tmp/empty /tmp/venv/bin/python "$GITHUB_WORKSPACE/test/run_integration.py" -v
