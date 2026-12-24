@@ -601,7 +601,7 @@ in a serial protocol.
   USB devices confirm packet transmission. This option controls how long
   to wait until proceeding. A warning is printed when that happens.
 
-  The default is 300 milliseconds.
+  The default is two seconds, and one second for the USB transfer itself.
 
   Note that this driver's old "send-delay" option is misnamed, as the
   timeout is pre-emted when the remote side signals that is has accepted
@@ -613,6 +613,10 @@ in a serial protocol.
   (ultimately) unsuccessful, the packet will be discarded.
 
   The default is 3.
+
+  Note that the "retry" filter, which is transparently inserted in front of
+  this driver, closes the interface if all of this takes longer than the
+  filter's own "send-timeout". With the defaults, that happens first.
 
 tpuart
 -------
@@ -1120,7 +1124,7 @@ This module is transparently inserted in front of line drivers.
 
   The time before (re-)opening the driver when a failure occurred.
 
-  The default is zero: no timeout.
+  The default is one second.
 
   For compatibility with older configuration, this option may be used
   on the driver.
@@ -1130,7 +1134,7 @@ This module is transparently inserted in front of line drivers.
   The time after which a message must have been transmitted.
   Otherwise the driver is closed and re-opened.
 
-  The default is zero: no timeout.
+  The default is five seconds. This must not be zero.
 
   This option is also accepted on some drivers, but the semantics is
   different: the ``retry`` filter always restarts the driver before
@@ -1138,9 +1142,9 @@ This module is transparently inserted in front of line drivers.
 
 * start-timeout (float, seconds)
 
-  The maximum time (re-)opening the driver may take.
+  The maximum time re-opening the driver may take.
 
-  The default is zero: no timeout.
+  The default is ten seconds. This must not be zero.
 
 * flush (bool)
 
