@@ -259,7 +259,7 @@ EMI1Driver::opened()
 {
   opening = false;
   sendLocal_done_next = N_up;
-  LowLevelFilter::started();
+  open_done();
 }
 
 void

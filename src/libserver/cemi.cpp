@@ -72,7 +72,7 @@ CEMIDriver::sendLocal_done_cb(bool success)
   else if (sendLocal_done_next == N_down)
     LowLevelFilter::stopped(false);
   else if (sendLocal_done_next == N_up)
-    LowLevelFilter::started();
+    open_done();
   else if (sendLocal_done_next == N_reset)
     EMI_Common::started();
 }
@@ -87,11 +87,11 @@ void CEMIDriver::cmdLeaveMonitor()
 }
 void CEMIDriver::cmdOpen()
 {
-  LowLevelDriver::started();
+  open_done();
 }
 void CEMIDriver::cmdClose()
 {
-  LowLevelDriver::stop(false);
+  LowLevelFilter::stop(false);
 }
 
 void CEMIDriver::stopped(bool err)
@@ -104,7 +104,7 @@ void CEMIDriver::stopped(bool err)
 
 void CEMIDriver::started()
 {
-  if (after_reset) // we're already at it
+  if (after_reset || !prepare_open()) // we're already at it, or not yet
     return;
   after_reset = true;
   init_step = 0;

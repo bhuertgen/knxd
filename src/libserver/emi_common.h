@@ -57,6 +57,8 @@ enum E_state
 {
   E_idle,
   E_timed_out, // but still waiting for sendNext
+  E_pending, // a telegram must wait until the interface is open
+  E_resend, // the same, but it has been sent already; the confirmation may still arrive
   // states after this mean that the timer is running
   E_wait, // waiting for sendNext and confirm
   E_wait_confirm, // sendNext did arrive but not the HL confirmation
@@ -109,10 +111,24 @@ protected:
   virtual const uint8_t * getIndTypes() const = 0;
   virtual EMIVer getVersion() const = 0;
 
+  /** Call this before opening the interface. It may already be open: USB
+   * interfaces also call started() when they have been connected to the bus.
+   * Telegrams wait until open_done(). The current one, if any, is repeated then.
+   * Returns false if that one is still being sent; started() is called again
+   * when that is done.
+   */
+  bool prepare_open();
+  /** The interface is open */
+  void open_done();
+
 private:
-  E_state state;
+  E_state state = E_idle;
   bool wait_confirm = false; // waiting for high-level cinfirm
   bool monitor = false;
+  bool ready = false; // the interface is open
+  bool reported = false; // ... and the upper layers know that
+  // what to do when the current telegram has been sent
+  enum { S_nothing, S_open, S_close } after_send = S_nothing;
 
   ev::timer timeout;
   void timeout_cb(ev::timer &w, int revents);

@@ -81,6 +81,7 @@ async def test_open_and_close(interface: Interface, start: Start, procs: Process
     await stop(procs)
     await interface.wait_for(0)
     assert interface.requests == interface.CLOSE
+    assert "transfer was still being processed" not in procs.stderr_tail("knxd")  # from libusb
 
 
 @pytest.mark.parametrize("name", [False, True])
@@ -170,6 +171,130 @@ async def test_connected_report(interface: Interface, start: Start) -> None:
     await interface.wait_for(1)
     assert interface.requests[-1] == interface.OPEN[-1]
     await assert_works(port, interface)
+
+
+async def test_connected_report_while_waiting_for_a_confirmation(
+    interface: Interface, start: Start, procs: Processes
+) -> None:
+    """The telegram may be lost, so knxd repeats it when it has opened the interface again."""
+    interface.confirms = False
+    port = await start("send-timeout = 1500")
+    await interface.wait_for(len(interface.OPEN))
+    interface.requests.clear()
+    async with await anyio.connect_tcp(LOOPBACK, port) as client:
+        await client.send(open_group_socket(0) + SEND)
+        await interface.wait_for(1)
+        interface.confirms = True
+        await interface.report_connected()
+        await interface.wait_for(3)
+    first, *opening, last = interface.requests
+    assert first[0] == 0x11
+    assert last == first
+    assert [r for r in opening if r[0] == 0x11] == []
+    assert opening[-1] == interface.OPEN[-1]
+    await anyio.sleep(1.5)
+    assert interface.requests[-1] is last
+    assert "spurious" not in procs.stderr_tail("knxd")
+    await assert_works(port, interface)
+
+
+async def test_late_confirmation_after_connected_report(interface: Interface, start: Start) -> None:
+    """The interface hasn't lost the telegram, so knxd must not repeat it."""
+    interface.confirms = False
+    port = await start("send-timeout = 1500")
+    await interface.wait_for(len(interface.OPEN))
+    interface.requests.clear()
+    interface.reply_delay = 0.3
+    async with await anyio.connect_tcp(LOOPBACK, port) as client:
+        await client.send(open_group_socket(0) + SEND)
+        await interface.wait_for(1)
+        interface.paused = True  # so that opening takes some time
+        await interface.report_connected()
+        await interface.reply(bytes([interface.L_DATA_CON]) + interface.requests[0][1:])
+        await anyio.sleep(0.2)
+        interface.reply_delay = 0
+        interface.confirms = True
+        interface.resume()
+        await interface.wait_for_link_layer()
+        await anyio.sleep(2)
+    count = [r[0] for r in interface.requests].count(0x11)
+    if isinstance(interface, Emi2Interface):  # no replies, so it is open before the confirmation arrives
+        assert count <= 2
+    else:
+        assert count == 1
+    await assert_works(port, interface)
+
+
+async def test_connected_report_while_a_telegram_is_stuck(interface: Interface, start: Start, procs: Processes) -> None:
+    """knxd opens the interface again when the telegram has been sent, not before."""
+    port = await start("send-timeout = 800")
+    await interface.wait_for(len(interface.OPEN))
+    interface.paused = True
+    async with await anyio.connect_tcp(LOOPBACK, port) as client:
+        await client.send(open_group_socket(0) + SEND * 2)
+        await wait_for_message(procs, "No confirm, packet discarded")
+        await anyio.sleep(0.1)
+        await interface.report_connected()
+        await anyio.sleep(0.1)
+        interface.requests.clear()
+        interface.resume()
+        await interface.wait_for(BUFFERS + 2)
+        await anyio.sleep(1)
+    # The four attempts for the first telegram, and the second one. That's only
+    # repeated if the interface is open before the confirmation arrives.
+    assert [r[0] for r in interface.requests[: BUFFERS + 1]] == [0x11] * (BUFFERS + 1)
+    opening = interface.requests[BUFFERS + 1 :]
+    if opening[-1][0] == 0x11:
+        opening.pop()
+    assert opening[-1] == interface.OPEN[-1]
+    assert 0x11 not in [r[0] for r in opening]
+    await assert_works(port, interface)
+
+
+async def test_telegram_after_connected_report(interface: Interface, start: Start, procs: Processes) -> None:
+    """A telegram must wait until the interface is open again."""
+    port = await start()
+    await interface.wait_for(len(interface.OPEN))
+    interface.requests.clear()
+    interface.reply_delay = 0.3
+    async with await anyio.connect_tcp(LOOPBACK, port) as client:
+        await client.send(open_group_socket(0))
+        await anyio.sleep(0.2)
+        await interface.report_connected()
+        await anyio.sleep(0.1)
+        await client.send(SEND * 2)
+        with anyio.fail_after(WAIT):
+            while [r[0] for r in interface.requests].count(0x11) < 2:  # noqa: ASYNC110
+                await anyio.sleep(0.02)
+        await interface.wait_for(0)
+    assert [r[0] for r in interface.requests[-2:]] == [0x11, 0x11]
+    assert interface.requests[-3] == interface.OPEN[-1]
+    assert "spurious" not in procs.stderr_tail("knxd")
+    interface.reply_delay = 0
+    await assert_works(port, interface)
+
+
+async def test_stop_while_sending_a_telegram(interface: Interface, start: Start, procs: Processes) -> None:
+    """knxd closes the interface when the telegram has been sent."""
+    port = await start("send-timeout = 800")
+    await interface.wait_for(len(interface.OPEN))
+    interface.paused = True
+    async with await anyio.connect_tcp(LOOPBACK, port) as client:
+        await client.send(open_group_socket(0) + SEND * 2)
+        await wait_for_message(procs, "No confirm, packet discarded")
+        await anyio.sleep(0.1)
+        process = procs.process("knxd")
+        process.terminate()
+        await anyio.sleep(0.1)
+        interface.requests.clear()
+        # The USB device forgets what it has buffered when knxd closes it, so read that quickly
+        interface.confirms = False
+        interface.resume()
+        with anyio.fail_after(WAIT):
+            assert await process.wait() == 0
+    await interface.wait_for(0)
+    if interface.CLOSE:  # otherwise knxd just cancels the telegram
+        assert interface.requests[BUFFERS + 1 :] == interface.CLOSE
 
 
 async def test_connected_report_while_detecting_the_type(interface: Interface, start: Start) -> None:

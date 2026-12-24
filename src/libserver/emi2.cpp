@@ -36,7 +36,7 @@ EMI2Driver::sendLocal_done_cb(bool success)
   else if (sendLocal_done_next == N_down)
     LowLevelFilter::stop(false);
   else if (sendLocal_done_next == N_up)
-    LowLevelFilter::started();
+    open_done();
   else if (sendLocal_done_next == N_want_open)
     started();
   else if (sendLocal_done_next == N_want_close)
@@ -113,7 +113,7 @@ EMI2Driver::cmdClose ()
 
 void EMI2Driver::started()
 {
-  if (defer (true))
+  if (defer (true) || !prepare_open())
     return;
   reset_ack_wait = true;
   reset_timer.start(0.5, 0);

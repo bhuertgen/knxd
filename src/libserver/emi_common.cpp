@@ -70,10 +70,46 @@ EMI_Common::start()
   LowLevelFilter::start();
 }
 
+bool
+EMI_Common::prepare_open()
+{
+  if (state == E_wait)
+    {
+      if (after_send != S_close)
+        after_send = S_open;
+      return false;
+    }
+  ready = false;
+  if (state == E_wait_confirm) // the interface may have lost it
+    {
+      timeout.stop();
+      state = E_resend;
+    }
+  return true;
+}
+
+void
+EMI_Common::open_done()
+{
+  ready = true;
+  if (!reported)
+    {
+      reported = true;
+      LowLevelFilter::started();
+    }
+  if (state == E_pending || state == E_resend)
+    {
+      TRACEPRINTF (t, 1, "Sending the pending telegram");
+      retries = 0;
+      send_Data(out);
+    }
+}
+
 void
 EMI_Common::started()
 {
-  state = E_idle;
+  if (!prepare_open())
+    return;
   TRACEPRINTF (t, 2, "OpenL2");
   if (monitor)
     cmdEnterMonitor();
@@ -86,8 +122,18 @@ EMI_Common::stop (bool err)
 {
   TRACEPRINTF (t, 2, "CloseL2");
   if (err)
-    LowLevelFilter::stop(err);
-  else if (monitor)
+    {
+      LowLevelFilter::stop(err);
+      return;
+    }
+  if (state == E_wait) // the lower layers can't send two messages at once
+    {
+      after_send = S_close;
+      return;
+    }
+  timeout.stop();
+  state = E_idle;
+  if (monitor)
     cmdLeaveMonitor();
   else
     cmdClose();
@@ -99,6 +145,9 @@ EMI_Common::stopped (bool err)
   timeout.stop();
   cancel_Local();
   state = E_idle;
+  after_send = S_nothing;
+  ready = false;
+  reported = false;
   LowLevelFilter::stopped(err);
 }
 
@@ -123,14 +172,25 @@ EMI_Common::send_L_Data (LDataPtr l)
   CArray pdu = lData2EMI (0x11, l);
   out = pdu;
   retries = 0;
-  send_Data (pdu);
+  if (ready)
+    send_Data (pdu);
+  else
+    state = E_pending;
 }
 
 void
 EMI_Common::do_send_Next()
 {
   if (state == E_wait)
-    state = E_wait_confirm;
+    {
+      state = E_wait_confirm;
+      auto next = after_send;
+      after_send = S_nothing;
+      if (next == S_open)
+        started();
+      else if (next == S_close)
+        stop(false);
+    }
   else if (state == E_idle)
     LowLevelFilter::do_send_Next();
 }
@@ -146,7 +206,7 @@ EMI_Common::send_Data(CArray &pdu)
 void
 EMI_Common::timeout_cb(ev::timer &, int)
 {
-  if (state <= E_timed_out)
+  if (state <= E_resend)
     return;
   if (state == E_wait)
     {
@@ -180,7 +240,7 @@ EMI_Common::recv_Data(CArray& c)
     }
   else if (c.size() > 0 && c[0] == ind[I_CONFIRM])
     {
-      if (state == E_wait_confirm)
+      if (state == E_wait_confirm || state == E_resend)
         {
           TRACEPRINTF (t, 2, "Confirmed");
           state = E_idle;
