@@ -579,6 +579,19 @@ Warning: bus+device numbers may change after rebooting.
   For CEMI interfaces, write this address to the adapter (if unconfigured) /
   verify that the adapter has this address (if configured).
 
+* verify-open (bool)
+
+  Only used with EMI1, and not in monitor mode. When opening the interface,
+  knxd reads back whether it really has been switched to link layer mode. If
+  not, knxd tries again for some seconds and then gives up. If the interface
+  doesn't tell, knxd prints a warning and uses it anyway.
+
+  Opening may thus take up to nine seconds. If you use a "retry" filter, its
+  "start-timeout" must be longer than that.
+
+  The default is true. Set this option to false if your interface works but
+  knxd rejects it, or if it doesn't reply and you don't want to wait.
+
 The following options control repetition of unacknowledged packets. They
 also apply to the "ft12" and "ft12cemi" drivers which wrap EMI1 / CEMI data
 in a serial protocol.

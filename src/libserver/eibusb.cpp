@@ -365,6 +365,10 @@ USBDriver::setup ()
       return false;
     }
 
+  // Used by EMI1Driver. That might only be created when the interface has told
+  // us its version, which is too late: the option would be reported as unknown.
+  cfg->value("verify-open",true);
+
   if (iface != nullptr)
     {
       ERRORPRINTF (t, E_WARNING | 118, "interface in setup??");
