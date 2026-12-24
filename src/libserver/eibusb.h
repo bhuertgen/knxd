@@ -50,10 +50,16 @@ public:
   void send_Data (CArray& l);
   void recv_Data (CArray& l);
 
-  void send_Init();
+  void started();
+  void stopped(bool err);
   void sendLocal_done_cb(bool success);
 
   EMIVer version = vRaw;
+
+private:
+  /** The interface has been told which EMI version to use */
+  bool selected = false;
+  void send_Init();
 };
 
 /** USB backend */

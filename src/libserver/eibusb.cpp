@@ -158,7 +158,30 @@ USBConverterInterface::sendLocal_done_cb(bool success)
   if (!success)
     stop(true);
   else
+    {
+      selected = true;
+      LowLevelFilter::started();
+    }
+}
+
+void
+USBConverterInterface::started()
+{
+  // The interface forgets the EMI version when it is reset or unplugged, so
+  // tell it whenever we open it. This is also called when the interface reports
+  // that it's connected to the bus; it still knows the version then.
+  if (version == vRaw || selected)
     LowLevelFilter::started();
+  else if (!is_local)
+    send_Init();
+}
+
+void
+USBConverterInterface::stopped(bool err)
+{
+  cancel_Local();
+  selected = false;
+  LowLevelFilter::stopped(err);
 }
 
 void
@@ -172,6 +195,8 @@ USBDriver::started()
       xmit();
       return;
     }
+  if (version == vDiscovery || wait_make)
+    return; // the interface reports that it's connected, but we don't know its type yet
 
   LowLevelAdapter::started();
 }
@@ -179,7 +204,9 @@ USBDriver::started()
 void
 USBDriver::timeout_cb(ev::timer &, int)
 {
-  if (++cnt < 5)
+  if (is_local) // still sending the last one; send_Local has its own timeout
+    timeout.start(1,0);
+  else if (++cnt < 5)
     xmit();
   else
     {
@@ -233,7 +260,9 @@ USBDriver::sendLocal_done_cb(bool success)
   else if (wait_make)
     {
       wait_make = false;
-      if(!make_EMI())
+      if(make_EMI())
+        usb_iface->started();
+      else
         stop(true);
     }
   else if (version > vERROR && version < vRaw)
@@ -301,12 +330,10 @@ USBDriver::recv_Data(CArray& c)
       return;
     }
 
-  if(!make_EMI())
-    {
-      stop(true);
-      return;
-    }
-
+  if(make_EMI())
+    usb_iface->started();
+  else
+    stop(true);
   return;
 
 cont:
@@ -318,10 +345,7 @@ bool
 USBDriver::make_EMI()
 {
   if (version != vUnknown)
-    {
-      usb_iface->version = version;
-      usb_iface->send_Init();
-    }
+    usb_iface->version = version;
   switch (version)
     {
     case vEMI1:
@@ -365,8 +389,12 @@ USBDriver::setup ()
       return false;
     }
 
-  // Used by EMI1Driver. That might only be created when the interface has told
-  // us its version, which is too late: the option would be reported as unknown.
+  // These are for the EMI drivers. They might only be created when the interface
+  // has told us its version, which is too late: the options would be reported as
+  // unknown.
+  cfg->value("send-retries",0);
+  cfg->value("monitor",false);
+  cfg->value("addr","");
   cfg->value("verify-open",true);
 
   if (iface != nullptr)

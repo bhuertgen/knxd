@@ -570,7 +570,7 @@ Warning: bus+device numbers may change after rebooting.
 
 * version
 
-  The EMI protocol version to use (1, 2, or 3).
+  The EMI protocol version to use: 1, 2, or 3, or EMI1, EMI2, or CEMI.
 
   Default: None, the protocol to be used is auto-detected.
 

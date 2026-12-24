@@ -27,22 +27,16 @@ int format_as(E_state t) { return t; }
 EMIVer
 cfgEMIVersion(IniSectionPtr& s)
 {
-  int v = s->value("version",vERROR);
-  if (v > vRaw || v < vERROR)
-    return vERROR;
-  else if (v != vERROR)
-    return EMIVer(v);
-
   std::string sv = s->value("version","");
   if (!sv.size())
     return vUnknown;
-  else if (sv == "EMI1")
+  else if (sv == "1" || sv == "EMI1")
     return vEMI1;
-  else if (sv == "EMI2")
+  else if (sv == "2" || sv == "EMI2")
     return vEMI2;
-  else if (sv == "CEMI")
+  else if (sv == "3" || sv == "CEMI")
     return vCEMI;
-  else if (sv == "raw")
+  else if (sv == "4" || sv == "raw")
     return vRaw;
   else
     return vERROR;
