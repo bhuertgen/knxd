@@ -39,6 +39,7 @@ public:
   CEMIDriver (LowLevelIface* c, IniSectionPtr& s, LowLevelDriver *i = nullptr);
   virtual ~CEMIDriver () = default;
   void do_send_Next();
+  void stopped(bool err);
 
 protected:
   enum { N_bad, N_up, N_down, N_open, N_reset } sendLocal_done_next = N_bad;
@@ -60,15 +61,22 @@ private:
   virtual void recv_Data(CArray& c) override;
 
   bool after_reset = false;
-  bool sent_comm_mode = false;
+  /** Opening the interface: send a request, wait for the reply, take the next step */
   int init_step = 0;
+  uint8_t init_prop = 0;     // property of the current request
+  bool init_sent = false;    // the request has been sent
+  bool init_replied = false; // the interface has replied
+  void next_init_step();
+  void init_done();
+  void send_prop(uint8_t mc, uint8_t object, uint8_t prop, int value = -1);
+  ev::timer reply_timer;
+  void reply_timer_cb(ev::timer &w, int revents);
 
   // USB interface address handling
   eibaddr_t config_addr = 0;      // Address from config
   bool config_addr_set = false;   // Whether addr was configured
-  uint8_t read_subnet = 0;        // Read subnet value from USB
-  uint8_t read_device = 0;        // Read device value from USB
-  bool need_write_addr = false;   // Whether we need to program USB address
+  int read_subnet = -1;           // Subnet value from USB, if it could be read
+  int read_device = -1;           // Device value from USB, if it could be read
 
   ev::timer reset_timer;
   void reset_timer_cb(ev::timer &w, int revents);
