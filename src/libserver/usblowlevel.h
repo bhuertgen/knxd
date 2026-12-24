@@ -102,7 +102,7 @@ private:
   struct libusb_transfer *sendh = 0;
   struct libusb_transfer *recvh = 0;
 
-  void StartUsbRecvTransfer();
+  bool StartUsbRecvTransfer();
   void HandleReceiveUsb();
   virtual void reset();
   void do_send();

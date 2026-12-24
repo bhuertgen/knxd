@@ -248,7 +248,8 @@ USBLowLevelDriver::start()
       ERRORPRINTF (t, E_ERROR | 34, "Error AllocRecv: %s", strerror(errno));
       goto ex;
     }
-  StartUsbRecvTransfer();
+  if (!StartUsbRecvTransfer())
+    return;
   state = sRunning;
   started();
   return;
@@ -294,12 +295,8 @@ USBLowLevelDriver::stop_(bool force)
         libusb_cancel_transfer (recvh);
     }
 
-  if(state == sReleasing && !force)
-    {
-      if (sendh || recvh)
-        return;
-      LowLevelDriver::stop(stopped_err);
-    }
+  if(state == sReleasing && !force && (sendh || recvh))
+    return;
 
   TRACEPRINTF (t, 1, "Release");
   if (state > sStarted)
@@ -316,6 +313,8 @@ USBLowLevelDriver::stop_(bool force)
   delete loop;
   loop = nullptr;
   reset();
+  if (!force)
+    LowLevelDriver::stop(stopped_err);
 }
 
 void
@@ -441,18 +440,30 @@ USBLowLevelDriver::read_trigger_cb(ev::async &, int)
   else if (recvh->status != LIBUSB_TRANSFER_COMPLETED)
     {
       ERRORPRINTF (t, E_WARNING | 123, "RecvError %d", recvh->status);
+      // it is done; otherwise stop() would wait for it, forever
+      libusb_free_transfer (recvh);
+      recvh = nullptr;
       stop(true);
       return;
     }
   else
     HandleReceiveUsb();
 
+  if (stopping)
+    {
+      // stop() was called while handling the data. This transfer was already
+      // done, so it could not be cancelled.
+      libusb_free_transfer (recvh);
+      recvh = nullptr;
+      stop_(false);
+      return;
+    }
   if (state > sNone)
     StartUsbRecvTransfer();
 }
 
 
-void
+bool
 USBLowLevelDriver::StartUsbRecvTransfer()
 {
   libusb_fill_interrupt_transfer (recvh, dev, d.recvep, recvbuf,
@@ -462,10 +473,13 @@ USBLowLevelDriver::StartUsbRecvTransfer()
   if (res)
     {
       ERRORPRINTF (t, E_ERROR | 100, "Error StartRecv: %s", libusb_error_name(res));
+      libusb_free_transfer (recvh);
+      recvh = nullptr;
       stop(true);
-      return;
+      return false;
     }
   TRACEPRINTF (t, 10, "StartRecv");
+  return true;
 }
 
 inline bool is_connection_state(uint8_t *recvbuf)
@@ -536,6 +550,9 @@ USBLowLevelDriver::do_send()
   if (res)
     {
       ERRORPRINTF (t, E_ERROR | 37, "Error StartSend: %s", libusb_error_name(res));
+      // it will not complete; otherwise stop() would wait for it, forever
+      libusb_free_transfer (sendh);
+      sendh = nullptr;
       return;
     }
   TRACEPRINTF (t, 0, "StartSend %lx", (unsigned long)sendh);

@@ -192,8 +192,15 @@ USBDriver::timeout_cb(ev::timer &, int)
 void
 USBDriver::stopped(bool err)
 {
-  if (version == vDiscovery)
-    timeout.stop();
+  if (version == vDiscovery || version == vTIMEOUT || version == vERROR || wait_make)
+    {
+      // ask again when restarted
+      timeout.stop();
+      cancel_Local();
+      version = vUnknown;
+      cnt = 0;
+      wait_make = false;
+    }
   LowLevelAdapter::stopped(err);
 }
 

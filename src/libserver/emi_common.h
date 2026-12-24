@@ -74,6 +74,7 @@ public:
   void start();
   void started();
   void stop(bool err);
+  void stopped(bool err);
 
   void send_L_Data (LDataPtr l);
   void do_send_Next();

@@ -112,6 +112,13 @@ LowLevelIface::local_timeout_cb(ev::timer &, int)
 }
 
 void
+LowLevelIface::cancel_Local()
+{
+  local_timeout.stop();
+  is_local = false;
+}
+
+void
 LowLevelIface::send_Next()
 {
   if (is_local)

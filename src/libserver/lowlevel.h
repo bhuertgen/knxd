@@ -151,6 +151,8 @@ public:
 
 protected:
   bool is_local = false;
+  /** Forget about a send_Local that will not complete, i.e. when stopped */
+  void cancel_Local();
 
 private:
   ev::timer local_timeout;

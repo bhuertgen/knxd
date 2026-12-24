@@ -100,6 +100,14 @@ EMI_Common::stop (bool err)
 }
 
 void
+EMI_Common::stopped (bool err)
+{
+  timeout.stop();
+  state = E_idle;
+  LowLevelFilter::stopped(err);
+}
+
+void
 EMI_Common::send_L_Data (LDataPtr l)
 {
   if (state != E_idle)
