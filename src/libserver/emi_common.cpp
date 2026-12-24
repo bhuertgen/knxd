@@ -97,6 +97,7 @@ void
 EMI_Common::stopped (bool err)
 {
   timeout.stop();
+  cancel_Local();
   state = E_idle;
   LowLevelFilter::stopped(err);
 }
@@ -174,7 +175,7 @@ EMI_Common::recv_Data(CArray& c)
   const uint8_t *ind = getIndTypes();
   if (c.size() > 0 && c[0] == 0xA0)
     {
-      TRACEPRINTF (t, 2, "got reset ind");
+      ERRORPRINTF (t, E_WARNING | 166, "The interface has been reset");
       stop(true);
     }
   else if (c.size() > 0 && c[0] == ind[I_CONFIRM])

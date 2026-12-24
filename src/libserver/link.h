@@ -432,12 +432,11 @@ private:
   down => going_up => up => going_down => down
              |        |          |
   error::    V        V          V
-             \- L_up_error => L_going_error => L_error
+             \---- => L_error <= -/
  */
 enum LConnState
 {
   L_error,
-  L_going_error,
   L_down,
   L_going_down,
   L_up,

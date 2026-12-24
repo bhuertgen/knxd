@@ -446,7 +446,7 @@ USBLowLevelDriver::read_trigger_cb(ev::async &, int)
       stop(true);
       return;
     }
-  else
+  else if (recvh->actual_length > 0)
     HandleReceiveUsb();
 
   if (stopping)
@@ -466,6 +466,7 @@ USBLowLevelDriver::read_trigger_cb(ev::async &, int)
 bool
 USBLowLevelDriver::StartUsbRecvTransfer()
 {
+  memset (recvbuf, 0, sizeof (recvbuf)); // the next report may be shorter
   libusb_fill_interrupt_transfer (recvh, dev, d.recvep, recvbuf,
                                   sizeof (recvbuf), usb_complete_recv,
                                   this, 0);

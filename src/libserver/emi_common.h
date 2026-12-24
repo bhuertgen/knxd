@@ -109,8 +109,6 @@ protected:
   virtual const uint8_t * getIndTypes() const = 0;
   virtual EMIVer getVersion() const = 0;
 
-  bool wait_confirm_low = false; // waiting for low_level confirm
-
 private:
   E_state state;
   bool wait_confirm = false; // waiting for high-level cinfirm

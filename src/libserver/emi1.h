@@ -66,7 +66,6 @@ private:
     N_read_wait, // read request sent, waiting for the reply
     N_pause, // waiting for the next attempt
   } sendLocal_done_next = N_bad;
-  void do_send_Next();
 
   /** if a send_Local is in progress, remember what to do when it is done */
   bool defer(bool open);

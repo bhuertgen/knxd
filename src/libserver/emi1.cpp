@@ -31,7 +31,9 @@
 
 /** The interface may lose messages for some seconds after it has been opened or
  * closed, so keep trying. Opening may take four seconds longer than OPEN_TIME;
- * the total must stay below the default of the "retry" filter's start-timeout.
+ * the total, plus the time for selecting the EMI version (usually some
+ * milliseconds), must stay below the default of the "retry" filter's
+ * start-timeout.
  */
 #define OPEN_TIME 5 // seconds
 /** Some interfaces need 1.2 seconds for their first reply */
@@ -70,11 +72,6 @@ EMI1Driver::stopped(bool err)
 {
   opening = false;
   open_timer.stop();
-  cancel_Local();
-  // We wanted to close the interface, so it doesn't matter if that went wrong.
-  // The link would otherwise wait for being stopped again.
-  if (sendLocal_done_next == N_down || sendLocal_done_next == N_want_close)
-    err = false;
   sendLocal_done_next = N_bad;
   EMI_Common::stopped(err);
 }
@@ -327,26 +324,9 @@ EMI1Driver::cmdClose ()
 {
   if (defer (false))
     return;
-  if (wait_confirm_low)
-    {
-      sendLocal_done_next = N_want_close;
-      return;
-    }
   sendLocal_done_next = N_down;
   uint8_t t[] = { 0x46, 0x01, 0x00, 0x60, 0xc0 };
   send_Local (CArray (t, sizeof (t)),1);
-}
-
-void
-EMI1Driver::do_send_Next ()
-{
-  if (sendLocal_done_next == N_want_close)
-    {
-      wait_confirm_low = false;
-      cmdClose();
-      return;
-    }
-  EMI_Common::do_send_Next();
 }
 
 const uint8_t *

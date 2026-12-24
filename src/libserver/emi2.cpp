@@ -32,14 +32,15 @@ void
 EMI2Driver::sendLocal_done_cb(bool success)
 {
   if (!success || sendLocal_done_next == N_bad)
-    {
-      stop(true);
-      LowLevelFilter::stop(true);
-    }
+    stop(true);
   else if (sendLocal_done_next == N_down)
     LowLevelFilter::stop(false);
   else if (sendLocal_done_next == N_up)
     LowLevelFilter::started();
+  else if (sendLocal_done_next == N_want_open)
+    started();
+  else if (sendLocal_done_next == N_want_close)
+    stop(false);
   else if (sendLocal_done_next == N_open)
     {
       sendLocal_done_next = N_up;
@@ -52,7 +53,26 @@ EMI2Driver::sendLocal_done_cb(bool success)
       const uint8_t t2[] = { 0xa9, 0x90, 0x18, 0x34, 0x45, 0x67, 0x8a };
       send_Local (CArray (t2, sizeof (t2)),1);
     }
+}
 
+void
+EMI2Driver::stopped(bool err)
+{
+  reset_timer.stop();
+  reset_ack_wait = false;
+  sendLocal_done_next = N_bad;
+  EMI_Common::stopped(err);
+}
+
+bool
+EMI2Driver::defer(bool open)
+{
+  if (!is_local)
+    return false;
+  // once we're closing, that's final
+  if (sendLocal_done_next != N_want_close && sendLocal_done_next != N_down)
+    sendLocal_done_next = open ? N_want_open : N_want_close;
+  return true;
 }
 
 void
@@ -66,11 +86,8 @@ EMI2Driver::cmdEnterMonitor ()
 void
 EMI2Driver::cmdLeaveMonitor ()
 {
-  if (wait_confirm_low)
-    {
-      sendLocal_done_next = N_want_leave;
-      return;
-    }
+  if (defer (false))
+    return;
   sendLocal_done_next = N_down;
   uint8_t t[] = { 0xa9, 0x1E, 0x12, 0x34, 0x56, 0x78, 0x9a };
   send_Local (CArray (t, sizeof (t)),1);
@@ -87,11 +104,8 @@ EMI2Driver::cmdOpen ()
 void
 EMI2Driver::cmdClose ()
 {
-  if (wait_confirm_low)
-    {
-      sendLocal_done_next = N_want_close;
-      return;
-    }
+  if (defer (false))
+    return;
   sendLocal_done_next = N_down;
   uint8_t t[] = { 0xa9, 0x1E, 0x12, 0x34, 0x56, 0x78, 0x9a };
   send_Local (CArray (t, sizeof (t)),1);
@@ -99,6 +113,8 @@ EMI2Driver::cmdClose ()
 
 void EMI2Driver::started()
 {
+  if (defer (true))
+    return;
   reset_ack_wait = true;
   reset_timer.start(0.5, 0);
   sendReset();
@@ -117,16 +133,6 @@ void EMI2Driver::do_send_Next()
       reset_ack_wait = false;
       reset_timer.stop();
       EMI_Common::started();
-    }
-  else if (sendLocal_done_next == N_want_close)
-    {
-      wait_confirm_low = false;
-      cmdClose();
-    }
-  else if (sendLocal_done_next == N_want_leave)
-    {
-      wait_confirm_low = false;
-      cmdLeaveMonitor();
     }
   else
     EMI_Common::do_send_Next();

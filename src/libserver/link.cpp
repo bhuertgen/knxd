@@ -109,8 +109,6 @@ LinkConnect::stateName()
       return ">up";
     case L_error:
       return "error";
-    case L_going_error:
-      return ">error";
     default:
       abort();
       return "?!?";
@@ -146,9 +144,7 @@ LinkConnect::setState(LConnState new_state)
     case L_going_down:
       switch(new_state)
         {
-        case L_error:
-          state = L_going_error;
-          break;
+        case L_error: // it has stopped, though not cleanly
         case L_down:
           break;
         default:
@@ -199,19 +195,6 @@ LinkConnect::setState(LConnState new_state)
           state = L_error;
           break;
         case L_down:
-          break;
-        default:
-          goto inval;
-        }
-      break;
-    case L_going_error:
-      switch(new_state)
-        {
-        case L_down:
-        case L_error:
-          break;
-        case L_going_down:
-          state = L_going_error;
           break;
         default:
           goto inval;
