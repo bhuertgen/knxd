@@ -15,8 +15,8 @@ them out with `-m "not deviation"`.
 |------|----------|
 | `run_integration.py` | Entry point that `make test` runs. It starts pytest on `integration/`. |
 | `integration/conftest.py` | Shared fixtures: build-tree lookup, process lifecycle, readiness checks, ports that knxd bound for `port = 0`. |
-| `integration/emi1/` | Opening an EMI1 USB interface, emulated by the kernel. Opt-in. |
 | `integration/tunnelling/` | KNXnet/IP tunnelling and management connections over UDP, TCP and Unix sockets, driven by a small Python KNXnet/IP client. |
+| `integration/usb/` | EMI1, EMI2 and cEMI interfaces, emulated by the kernel as USB devices. Opt-in. |
 
 ## Coverage
 
@@ -29,7 +29,7 @@ Status of the test suite:
 | TP-UART driver: reset/state handshake, receive, transmit and confirm | | Planned |
 | NCN5120 driver | | Planned |
 | FT1.2 driver | | Planned |
-| EMI1: opening the interface, settings that get lost | `integration/emi1/` | Covered |
+| USB interfaces with EMI1, EMI2 or cEMI: opening, closing, failures | `integration/usb/` | Covered |
 | Protocol codecs and boundaries | | Planned |
 | Backend protocol parsing and state transitions | | Planned |
 | Address allocation and filtering | | Planned |
@@ -90,17 +90,20 @@ from the denial-of-service reports and requires the daemon to survive them.
 T_Connect, sequence numbers, ACK, NAK, repetition and disconnect. A tunnel client
 from `integration/tunnelling/` watches the bus and plays the device.
 
-### EMI1 tests
+### USB tests
 
-`integration/emi1/` plays an EMI1 interface that can lose or refuse the settings
-which knxd writes when it opens the interface, or not reply to a read request.
-The kernel emulates the USB device (`dummy_hcd` and the HID gadget function), and
-knxd opens it via libusb like a real one. This needs root and loads kernel modules,
-so these tests are skipped unless you ask for them. They mostly wait, so run
-them in parallel; the kernel allows up to four of these devices:
+`integration/usb/` plays a USB interface that speaks EMI1, EMI2 or cEMI. It can be
+unplugged or reset, get stuck, or lose or refuse the settings which knxd writes when it
+opens the interface. The kernel emulates the USB device (`dummy_hcd` and the HID gadget
+function), and knxd opens it via libusb like a real one. This checks knxd's side of the
+protocols as we understand them, not how real interfaces behave.
+
+This needs root and loads kernel modules, so these tests are skipped unless you ask for
+them. They mostly wait, so run them in parallel; the kernel allows up to four of these
+devices:
 
     sudo modprobe dummy_hcd num=4
-    sudo KNXD_USB_GADGET=1 .venv/bin/python -m pytest -c test/pyproject.toml -n 4 test/integration/emi1
+    sudo KNXD_USB_GADGET=1 .venv/bin/python -m pytest -c test/pyproject.toml -n 4 test/integration/usb
 
 ### Code coverage
 

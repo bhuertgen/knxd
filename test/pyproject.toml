@@ -20,7 +20,7 @@ packages = []
 anyio_mode = "auto"
 # The KNXnet/IP client is also used by tests outside tunnelling/, to watch the bus,
 # and the eibd client messages by tests outside eibd_client/.
-pythonpath = ["integration/tunnelling", "integration/eibd_client"]
+pythonpath = ["integration/tunnelling", "integration/eibd_client", "integration/usb"]
 
 [tool.ruff]
 line-length = 120
@@ -34,4 +34,6 @@ ignore = ["PLR2004"]
 
 [tool.ruff.lint.isort]
 # Sibling modules imported via pytest's rootdir-relative sys.path insertion
-known-first-party = ["eibd_wire", "knxnet_transport", "knxnet_wire", "server_config", "tunnel_session"]
+known-first-party = [
+    "eibd_wire", "knxnet_transport", "knxnet_wire", "server_config", "tunnel_session", "usb_checks", "usb_interface",
+]
